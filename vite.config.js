@@ -27,7 +27,8 @@ export default defineConfig(({ mode }) => {
     plugins: [alanApi(env), ...(lan ? [basicSsl({ certDir: CERT_DIR })] : [])],
     server: {
       port: Number(env.PORT) || 5173,
-      host: true,
+      /** The network only for `dev:lan`; plain `dev` stays on this machine. */
+      host: lan,
     },
     build: {
       target: 'es2022',
