@@ -1,5 +1,5 @@
 import { createOpenAIClient } from './openai.js';
-import { sameOrigin } from './origin.js';
+import { allowedHost, hostOf, sameOrigin } from './origin.js';
 
 // A session request carries the page's memories, so the cap is the memory list
 // rather than a model name.
@@ -54,7 +54,17 @@ export function createApiMiddleware(config) {
      * without this, a page in another tab could open calls on this server's
      * key, with whatever memories it liked handed to the model.
      */
-    if (req.method !== 'GET' && req.method !== 'HEAD' && !sameOrigin(req)) {
+    /**
+     * The name the request was sent to is checked on every route, whatever the
+     * method, so a DNS-rebinding page cannot use this API either.
+     */
+    if (!allowedHost(hostOf(req), config.allowedHosts)) {
+      console.warn(`api: refused ${req.method} ${path} — host ${hostOf(req) ?? 'none'} is not this machine`
+        + ' (add it to ALLOWED_HOSTS if it is)');
+      return sendJSON(res, 403, { error: 'that host is not this machine' });
+    }
+
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !sameOrigin(req, config)) {
       /** Refusing in silence makes this impossible to tell from a bug. */
       console.warn(`api: refused ${req.method} ${path} — origin ${req.headers.origin ?? 'none'}`
         + ` against host ${req.headers.host ?? req.headers[':authority'] ?? 'none'}`);
